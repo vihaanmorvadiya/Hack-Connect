@@ -30,87 +30,121 @@ export async function getAllTeams(req, res) {
 };
 
 export async function createTeam(req, res) {
-    const { team_name, description, max_members, hack_id, leader_id } = req.body;
-    if (!team_name || !max_members || !hack_id || !leader_id) {
-        return res.status(400).json({ error: 'Team name,Team size,Hack_id and Leader_id are required fields' })
+    const { team_name, description, hack_id, leader_id } = req.body;
+    const max_members = Number(req.body.max_members);
+
+    if (!team_name || !req.body.max_members || !hack_id || !leader_id) {
+        return res.status(400).json({
+            error: 'Team name, team size, Hack_id and Leader_id are required'
+        });
     }
 
-    if (max_members <= 0) {
-        return res.status(400).json({ error: 'Max members should be greater than 0' })
+    if (!Number.isInteger(max_members) || max_members <= 0) {
+        return res.status(400).json({
+            error: 'Max members should be a positive integer'
+        });
     }
 
     const hackQuery =
         'SELECT min_team_size,max_team_size FROM hackathons WHERE hack_id = $1';
+
     const userQuery =
         'SELECT EXISTS(SELECT 1 FROM users WHERE user_id = $1)';
-    const membershipQuery = `SELECT EXISTS(SELECT 1 FROM team_members WHERE user_id = $1 AND hack_id = $2)`;
 
-    const sqlQuery = 'INSERT INTO teams(team_name,description,max_members,hack_id,leader_id) VALUES($1,$2,$3,$4,$5) RETURNING *'
-    const VALUES = [team_name, description, max_members, hack_id, leader_id]
+    const membershipQuery =
+        'SELECT EXISTS(SELECT 1 FROM team_members WHERE user_id = $1 AND hack_id = $2)';
 
-    const hackResult = await pool.query(hackQuery, [hack_id]);
-    const userResult = await pool.query(userQuery, [leader_id]);
-    const membershipResult = await pool.query(
-        membershipQuery,
-        [leader_id, hack_id]
-    );
+    const sqlQuery =
+        'INSERT INTO teams(team_name,description,max_members,hack_id,leader_id) VALUES($1,$2,$3,$4,$5) RETURNING *';
 
-    if (hackResult.rows.length == 0) {
-        return res.status(404).json({ error: 'Hackathon not found' });
-    }
-    else {
+    const VALUES = [team_name, description, max_members, hack_id, leader_id];
+
+    let client;
+    let transactionStarted = false;
+
+    try {
+        // 1. Validate hackathon
+        const hackResult = await pool.query(hackQuery, [hack_id]);
+
+        if (hackResult.rows.length === 0) {
+            return res.status(404).json({ error: 'Hackathon not found' });
+        }
+
         const minSize = hackResult.rows[0].min_team_size;
         const maxSize = hackResult.rows[0].max_team_size;
-        if ((minSize !== null && max_members < minSize) ||
-            (maxSize !== null && max_members > maxSize)) {
+
+        if (
+            (minSize !== null && max_members < minSize) ||
+            (maxSize !== null && max_members > maxSize)
+        ) {
             return res.status(400).json({
                 error: `Team size can be ${minSize}-${maxSize} only`
             });
-
         }
-    }
 
+        // 2. Validate leader
+        const userResult = await pool.query(userQuery, [leader_id]);
 
-    if (!userResult.rows[0].exists) {
-        return res.status(404).json({ error: 'Leader not found' });
-    }
+        if (!userResult.rows[0].exists) {
+            return res.status(404).json({ error: 'Leader not found' });
+        }
 
-    if (membershipResult.rows[0].exists) {
-        return res.status(400).json({
-            error: "You are already part of a team for this hackathon"
-        });
-    }
+        // 3. Check existing membership
+        const membershipResult = await pool.query(
+            membershipQuery,
+            [leader_id, hack_id]
+        );
 
-    const client = await pool.connect();
-    try {
-        await client.query("BEGIN");
+        if (membershipResult.rows[0].exists) {
+            return res.status(400).json({
+                error: 'You are already part of a team for this hackathon'
+            });
+        }
+
+        // 4. Start transaction
+        client = await pool.connect();
+
+        await client.query('BEGIN');
+        transactionStarted = true;
 
         const result = await client.query(sqlQuery, VALUES);
 
         const teamID = result.rows[0].team_id;
 
-        const leaderQuery = 'INSERT INTO team_members(team_id,user_id,hack_id) VALUES($1,$2,$3)'
+        const leaderQuery =
+            'INSERT INTO team_members(team_id,user_id,hack_id) VALUES($1,$2,$3)';
 
-        await client.query(leaderQuery, [teamID, leader_id, hack_id])
+        await client.query(leaderQuery, [teamID, leader_id, hack_id]);
 
-        await client.query("COMMIT");
+        await client.query('COMMIT');
+        transactionStarted = false;
 
-        res.status(201).json({
-            message: "Team created successfully and leader added as member",
+        return res.status(201).json({
+            message: 'Team created successfully and leader added as member',
             data: result.rows[0]
-        })
+        });
 
-    }
-    catch (err) {
-        await client.query("ROLLBACK")
-        console.error("Database query error:", err);
-        res.status(500).json({ error: "Team creation unsuccesful" })
-    }
+    } catch (error) {
+        if (client && transactionStarted) {
+            await client.query('ROLLBACK');
+        }
 
-    finally {
-        client.release();
+        console.error('Team creation error:', error);
+
+        if (error.code === '22P02') {
+            return res.status(400).json({ error: 'Invalid ID format' });
+        }
+
+        return res.status(500).json({
+            error: 'Team creation unsuccessful'
+        });
+
+    } finally {
+        if (client) {
+            client.release();
+        }
     }
-};
+}
 
 export const seeApplications = async (req, res) => {
     const { id } = req.params;

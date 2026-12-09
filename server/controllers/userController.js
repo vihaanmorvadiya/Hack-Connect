@@ -53,7 +53,14 @@ export const createUser = async (req, res) => {
         })
     }
     catch (error) {
-        console.error("Database query error:", err);
+        console.error("User creation error:", error);
+
+        if (error.code === '23505') {
+        return res.status(409).json({
+            error: "Email already registered"
+        });
+    }
+
         res.status(500).json({ error: "User creation unsuccesfull" })
     }
 };
