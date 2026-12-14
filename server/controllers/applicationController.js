@@ -325,7 +325,15 @@ export const getMyApplications = async (req, res) => {
 
     const userQuery = 'SELECT EXISTS (SELECT 1 FROM users WHERE user_id=$1)';
 
-    const appQuery = 'SELECT * FROM applications WHERE user_id=$1'
+    const appQuery = `SELECT 
+                            a.*,
+                            t.team_name,
+                            h.name AS hackathon_name
+                        FROM applications a
+                        JOIN teams t ON a.team_id = t.team_id
+                        JOIN hackathons h ON t.hack_id = h.hack_id
+                        WHERE a.user_id = $1
+                        `;
 
     try {
         const userResult = await pool.query(userQuery, [userId]);
