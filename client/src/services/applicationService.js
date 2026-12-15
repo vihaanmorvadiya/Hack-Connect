@@ -1,13 +1,13 @@
-export async function createApplication(appData){
-    const response= await fetch("http://localhost:3000/api/applications",{
-        method:'POST',
-        body:JSON.stringify(appData),
+export async function createApplication(appData) {
+    const response = await fetch("http://localhost:3000/api/applications", {
+        method: 'POST',
+        body: JSON.stringify(appData),
         headers: {
             "Content-Type": "application/json"
         },
     })
 
-    if(!response.ok){
+    if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to create application");
     }
@@ -15,10 +15,10 @@ export async function createApplication(appData){
     return response.json();
 }
 
-export async function getMyApplications(userId){
+export async function getMyApplications(userId) {
     const response = await fetch(`http://localhost:3000/api/applications/user/${userId}`)
 
-    if(!response.ok){
+    if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to fetch applications")
     }
@@ -26,12 +26,48 @@ export async function getMyApplications(userId){
     return response.json();
 }
 
-export async function getTeamApplications(teamId){
+export async function getTeamApplications(teamId) {
     const response = await fetch(`http://localhost:3000/api/applications/team/${teamId}`)
 
-    if(!response.ok){
+    if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to fetch applications for this team")
+    }
+
+    return response.json();
+}
+
+export async function acceptApplication(id) {
+    const response = await fetch(`http://localhost:3000/api/applications/${id}/accept`,
+        {
+            method: 'PATCH',
+            headers: {
+                "Content-Type": "application/json"
+            },
+        }
+    );
+
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to accept application");
+    }
+
+    return response.json();
+}
+
+export async function rejectApplication(id) {
+    const response = await fetch(`http://localhost:3000/api/applications/${id}/reject`,
+        {
+            method: 'PATCH',
+            headers: {
+                "Content-Type": "application/json"
+            },
+        }
+    );
+
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to reject application");
     }
 
     return response.json();

@@ -7,7 +7,7 @@ router.get("/",getAllapplications)
 router.post("/",createApplications)
 router.patch("/:id/accept", acceptApplication);
 router.patch("/:id/reject", rejectApplication);
+router.get("/team/:teamId",getTeamApplications);
 router.get("/user/:userId",getMyApplications)
-router.get("/team/:teamId",getTeamApplications)
 
 export default router
