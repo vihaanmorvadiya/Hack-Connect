@@ -362,7 +362,17 @@ export const getTeamApplications = async (req, res) => {
         return res.status(400).json({ error: "Invalid team UUID" });
     }
     const teamQuery = 'SELECT EXISTS (SELECT 1 FROM teams WHERE team_id=$1)'
-    const appQuery = 'SELECT * FROM applications WHERE team_id=$1'
+    const appQuery = `
+                        SELECT 
+                            u.name,
+                            u.college,
+                            u.about,
+                            a.*
+                        FROM applications a
+                        JOIN users u ON a.user_id = u.user_id
+                        WHERE a.team_id=$1
+                        ORDER BY a.created_at DESC
+                        `;
     try {
         const teamResult = await pool.query(teamQuery, [teamId]);
 
