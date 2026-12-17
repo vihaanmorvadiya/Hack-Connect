@@ -37,13 +37,14 @@ export async function getTeamApplications(teamId) {
     return response.json();
 }
 
-export async function acceptApplication(id) {
+export async function acceptApplication(id,leaderId) {
     const response = await fetch(`http://localhost:3000/api/applications/${id}/accept`,
         {
             method: 'PATCH',
             headers: {
                 "Content-Type": "application/json"
             },
+            body: JSON.stringify({leader_id : leaderId})
         }
     );
 
@@ -55,13 +56,14 @@ export async function acceptApplication(id) {
     return response.json();
 }
 
-export async function rejectApplication(id) {
+export async function rejectApplication(id,leaderId) {
     const response = await fetch(`http://localhost:3000/api/applications/${id}/reject`,
         {
             method: 'PATCH',
             headers: {
                 "Content-Type": "application/json"
             },
+            body: JSON.stringify({leader_id : leaderId})
         }
     );
 
